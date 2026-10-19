@@ -5,6 +5,7 @@ use Dcodegroup\LaravelLoggedInboundEmail\Jobs\ProcessInboundEmailJob;
 use Dcodegroup\LaravelLoggedInboundEmail\Models\InboundEmail;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     Http::preventStrayRequests();
@@ -98,4 +99,40 @@ it('accepts alternate id casing in webhook payload', function (): void {
     $this->postJson('/webhooks/inbound/mailpit', ['id' => 'mp-2'])->assertOk();
 
     Bus::assertDispatched(ProcessInboundEmailJob::class);
+});
+
+it('downloads attachment parts from the api', function (): void {
+    config(['inbound-email.providers.mailpit.webhook_secret' => '']);
+
+    Bus::fake();
+    Storage::fake('inbound-attachments');
+    config(['inbound-email.attachments.disk' => 'inbound-attachments']);
+
+    Http::fake([
+        '127.0.0.1:8825/api/v1/message/mp-att/part/2' => Http::response('%PDF-bytes', 200),
+        '127.0.0.1:8825/api/v1/message/mp-att/part/3' => Http::response('', 500),
+        '127.0.0.1:8825/api/v1/message/mp-att' => Http::response([
+            'From' => ['Address' => 'from@local.test', 'Name' => 'From'],
+            'To' => [['Address' => 'to@local.test', 'Name' => 'To']],
+            'Subject' => 'With files',
+            'Text' => 'See attached',
+            'Attachments' => [
+                ['PartID' => '2', 'FileName' => 'invoice.pdf', 'ContentType' => 'application/pdf', 'Size' => 10],
+                ['PartID' => '3', 'FileName' => 'broken.png', 'ContentType' => 'image/png', 'Size' => 4],
+            ],
+            'Headers' => [],
+        ], 200),
+    ]);
+
+    $this->postJson('/webhooks/inbound/mailpit', ['ID' => 'mp-att'])->assertOk();
+
+    $attachments = InboundEmail::sole()->attachments->sortBy('filename')->values();
+
+    expect($attachments)->toHaveCount(2)
+        ->and($attachments[0]->filename)->toBe('broken.png')
+        ->and($attachments[0]->size)->toBe(0)
+        ->and($attachments[1]->filename)->toBe('invoice.pdf')
+        ->and($attachments[1]->content_type)->toBe('application/pdf');
+
+    expect(Storage::disk('inbound-attachments')->get($attachments[1]->path))->toBe('%PDF-bytes');
 });
