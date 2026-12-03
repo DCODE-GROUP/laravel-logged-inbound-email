@@ -83,7 +83,7 @@ class MailpitHandler implements InboundWebhookHandler
         $pending = (clone $api)->accept('application/json');
 
         try {
-            $response = $pending->get("/api/v1/message/{$id}");
+            $response = $pending->get('/api/v1/message/'.rawurlencode($id));
             $response->throw();
         } catch (RequestException $e) {
             throw new BadRequestHttpException('Failed to fetch Mailpit message: '.$e->getMessage());
