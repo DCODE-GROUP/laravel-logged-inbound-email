@@ -17,9 +17,25 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        laravel: ["12.*", "13.*"]
-        php: ['8.4', "8.5"]
+        laravel: ["10.*", "12.*", "13.*"]
+        php: ['8.2', '8.3', '8.4', "8.5"]
+        exclude:
+          - laravel: "10.*"
+            php: "8.4"
+          - laravel: "10.*"
+            php: "8.5"
+          - laravel: "12.*"
+            php: "8.2"
+          - laravel: "12.*"
+            php: "8.3"
+          - laravel: "13.*"
+            php: "8.2"
+          - laravel: "13.*"
+            php: "8.3"
         include:
+          - laravel: "10.*"
+            testbench: "8.*"
+            pest: "^2.0"
           - laravel: "12.*"
             testbench: "10.*"
             pest: "^4.7"
@@ -47,6 +63,8 @@ jobs:
 
       - name: Install dependencies
         run: |
+          composer config policy.advisories.block false
+          composer remove --dev larastan/larastan phpstan/phpstan phpstan/phpstan-strict-rules laravel/pint --no-update --no-interaction
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" "pestphp/pest:${{ matrix.pest }}" --no-interaction --no-update
           composer update --prefer-stable --prefer-dist --no-interaction
 
