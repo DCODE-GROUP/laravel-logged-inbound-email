@@ -27,6 +27,12 @@ abstract class TestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
+        $app['config']->set('database.default', 'testing');
+        $app['config']->set('database.connections.testing', [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+        ]);
         $app['config']->set('inbound-email.providers.mailgun.signing_key', 'test-mailgun-key');
         $app['config']->set('inbound-email.providers.postmark.webhook_secret', 'test-postmark-secret');
         $app['config']->set('inbound-email.providers.mailpit.base_url', 'http://127.0.0.1:8825');

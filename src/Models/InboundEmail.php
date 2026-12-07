@@ -62,21 +62,20 @@ class InboundEmail extends Model
     }
 
     /**
-     * @return array<string, string>
+     * Declared as a property: Laravel 10 does not read a `casts()` method.
+     *
+     * @var array<string, string>
      */
-    protected function casts(): array
-    {
-        return [
-            'from' => 'array',
-            'to' => 'array',
-            'cc' => 'array',
-            'bcc' => 'array',
-            'reply_to' => 'array',
-            'metadata' => 'array',
-            'received_at' => 'datetime',
-            'status' => InboundEmailStatus::class,
-        ];
-    }
+    protected $casts = [
+        'from' => 'array',
+        'to' => 'array',
+        'cc' => 'array',
+        'bcc' => 'array',
+        'reply_to' => 'array',
+        'metadata' => 'array',
+        'received_at' => 'datetime',
+        'status' => InboundEmailStatus::class,
+    ];
 
     /**
      * @return HasMany<InboundEmailAttachment, $this>
