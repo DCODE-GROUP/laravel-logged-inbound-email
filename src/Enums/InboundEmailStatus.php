@@ -5,7 +5,8 @@ namespace Dcodegroup\LaravelLoggedInboundEmail\Enums;
 /**
  * The processing lifecycle of an InboundEmail record.
  *
- * Pending, Receiving, Received, and Failed are set exclusively by the
+ * Pending, Receiving, Received, Failed, and Duplicate (a repeat notification
+ * for an already-accepted message; never dispatched) are set exclusively by the
  * package itself (see InboundEmailRecorder). Processing and Processed are
  * set exclusively by the consuming app's own job, via a plain attribute
  * assignment (e.g. `$inboundEmail->update(['status' => self::Processed])`)
@@ -19,4 +20,5 @@ enum InboundEmailStatus: string
     case Processing = 'processing';
     case Processed = 'processed';
     case Failed = 'failed';
+    case Duplicate = 'duplicate';
 }

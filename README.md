@@ -104,6 +104,8 @@ The class is resolved via the container, so it may declare its own constructor d
 
 | Env / concern | Purpose |
 | ------------- | ------- |
+| `INBOUND_EMAIL_ENABLED` | `false` disables the package's inbound webhook routes and processing (default `true`). |
+| `INBOUND_EMAIL_DEDUPLICATE` | `true` (default): a repeat webhook for a message ID already accepted (same provider and org alias) is stored with status `duplicate`, returns 200, and is not dispatched. Failed rows don't count. |
 | `INBOUND_EMAIL_ROUTE_PREFIX` | URL prefix for all inbound routes (default `webhooks/inbound`). |
 | `INBOUND_EMAIL_ORG_IN_ROUTE` | `true` = `{orgAlias}/{provider}` URLs; `false` = `{provider}` only. |
 | `INBOUND_EMAIL_ORG_ALIAS_PATTERN` | Regex (no delimiters) for `{orgAlias}` when org routing is on. |
