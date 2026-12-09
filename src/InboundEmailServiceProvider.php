@@ -37,6 +37,10 @@ class InboundEmailServiceProvider extends PackageServiceProvider
 
     protected function registerRoutes(): void
     {
+        if (! (bool) config('inbound-email.enabled', true)) {
+            return;
+        }
+
         $prefix = trim((string) config('inbound-email.route_prefix', 'webhooks/inbound'), '/');
         $middleware = config('inbound-email.middleware', ['api']);
 

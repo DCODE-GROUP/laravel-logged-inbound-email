@@ -7,6 +7,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Enabled
+    |--------------------------------------------------------------------------
+    |
+    | When false, the inbound webhook routes are not registered, so no inbound
+    | email is received, recorded, or dispatched.
+    |
+    */
+    'enabled' => env('INBOUND_EMAIL_ENABLED', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Route prefix
     |--------------------------------------------------------------------------
     |
@@ -53,6 +64,19 @@ return [
     |
     */
     'multi_tenant_enabled' => env('INBOUND_EMAIL_MULTI_TENANT_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Duplicate notifications
+    |--------------------------------------------------------------------------
+    |
+    | Providers may deliver the same message more than once. When true, a
+    | webhook whose provider message ID matches an earlier non-failed email
+    | (same provider and organization alias) is recorded with status
+    | "duplicate" and not dispatched to your job. The response is still 200.
+    |
+    */
+    'deduplicate' => env('INBOUND_EMAIL_DEDUPLICATE', true),
 
     /*
     |--------------------------------------------------------------------------

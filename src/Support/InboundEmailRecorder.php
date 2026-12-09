@@ -20,7 +20,8 @@ use Throwable;
 /**
  * Persists the InboundEmail row for an incoming webhook and drives it
  * through the package-owned portion of its status lifecycle:
- * Pending -> Receiving -> Received, or Failed.
+ * Pending -> Receiving -> Received, or Failed, or Duplicate when the message
+ * was already accepted earlier.
  *
  * One row is created per webhook and updated in place; nothing here ever
  * runs before InboundWebhookTenantPolicy::assertInboundAllowed() has already
@@ -81,7 +82,15 @@ class InboundEmailRecorder
             return null;
         }
 
-        $this->markReceived($inboundEmail, $message, $this->resolveTenantAlias($organizationAlias, $message));
+        $alias = $this->resolveTenantAlias($organizationAlias, $message);
+
+        if ($this->isDuplicate($inboundEmail, $message, $alias)) {
+            $this->markDuplicate($inboundEmail, $message, $alias);
+
+            return null;
+        }
+
+        $this->markReceived($inboundEmail, $message, $alias);
 
         return $inboundEmail;
     }
@@ -136,6 +145,49 @@ class InboundEmailRecorder
             'provider' => $provider->value,
             'organization_alias' => $organizationAlias,
             'status' => InboundEmailStatus::Pending,
+        ]);
+    }
+
+    /**
+     * A repeat notification for a message already accepted: same provider,
+     * same provider message ID, same tenant alias, and an earlier row that did
+     * not fail. Failed rows don't count, so a provider retry after a failure is
+     * still processed. Disabled via config inbound-email.deduplicate.
+     */
+    private function isDuplicate(InboundEmail $current, InboundMessage $message, ?string $organizationAlias): bool
+    {
+        if (! (bool) config('inbound-email.deduplicate', true)) {
+            return false;
+        }
+
+        $messageId = $this->extractMessageId($message);
+
+        if ($messageId === null) {
+            return false;
+        }
+
+        return InboundEmail::query()
+            ->where('provider', $message->provider->value)
+            ->where('message_id', $messageId)
+            ->where('organization_alias', $organizationAlias)
+            ->whereKeyNot($current->getKey())
+            ->where([
+                ['status', '!=', InboundEmailStatus::Pending],
+                ['status', '!=', InboundEmailStatus::Receiving],
+                ['status', '!=', InboundEmailStatus::Failed],
+                ['status', '!=', InboundEmailStatus::Duplicate],
+            ])
+            ->first(['id']) !== null;
+    }
+
+    private function markDuplicate(InboundEmail $inboundEmail, InboundMessage $message, ?string $organizationAlias): void
+    {
+        $inboundEmail->update([
+            'provider' => $message->provider->value,
+            'message_id' => $this->extractMessageId($message),
+            'organization_alias' => $organizationAlias,
+            'received_at' => Carbon::now(),
+            'status' => InboundEmailStatus::Duplicate,
         ]);
     }
 
@@ -244,7 +296,8 @@ class InboundEmailRecorder
     }
 
     /**
-     * Best-effort dedup reference (not enforced unique at this stage). Every
+     * Provider message ID used for duplicate detection (best effort; no unique
+     * constraint, so simultaneous deliveries can both pass). Every
      * handler that has a real provider message ID stores it in metadata
      * under a `*_message_id` key; fall back to a `Message-Id` header parsed
      * from raw MIME when present.

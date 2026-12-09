@@ -69,7 +69,7 @@ The package durably records every inbound email that passes webhook verification
 
 ## Out of Scope
 
-- Message-ID-based deduplication of retried webhooks (a `message_id` column exists for future use, but no uniqueness constraint or existing-row lookup is implemented in this pass).
+- Message-ID-based deduplication of retried webhooks (superseded: later added via the `deduplicate` config and `Duplicate` status; originally a `message_id` column exists for future use, but no uniqueness constraint or existing-row lookup is implemented in this pass).
 - Any resolver/contract for automatically populating `tenant_id` from `organization_alias` — it stays a plain nullable column the app sets itself.
 - A morph-style (`tenant_id`/`tenant_type`) multi-model tenant reference — only a single configured `tenant_model` class is supported.
 - `spatie/laravel-medialibrary` or any third-party media management for attachments.
