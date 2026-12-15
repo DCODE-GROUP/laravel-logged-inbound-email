@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $error
  * @property string|null $processable_type
  * @property int|string|null $processable_id
+ * @property string|null $referencable_type
+ * @property int|string|null $referencable_id
  * @property Carbon|null $deleted_at
  */
 class InboundEmailAttachment extends Model
@@ -60,6 +62,16 @@ class InboundEmailAttachment extends Model
      * @return MorphTo<Model, $this>
      */
     public function processable(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /**
+     * The record this attachment relates to.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function referencable(): MorphTo
     {
         return $this->morphTo();
     }

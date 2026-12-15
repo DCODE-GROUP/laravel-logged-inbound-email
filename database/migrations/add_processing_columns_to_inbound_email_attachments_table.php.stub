@@ -20,12 +20,20 @@ return new class extends Migration
             // Whatever business record this attachment produced. The package
             // never populates this; only the consuming app does.
             $table->nullableMorphs('processable');
+
+            // Record the attachment relates to (e.g. the model it belongs to).
+            // Explicit columns (not nullableMorphs) so they can be placed
+            // with after() on all supported Laravel versions.
+            $table->string('referencable_type')->nullable()->after('processable_id');
+            $table->unsignedBigInteger('referencable_id')->nullable()->after('referencable_type');
+            $table->index(['referencable_type', 'referencable_id']);
         });
     }
 
     public function down(): void
     {
         Schema::table('inbound_email_attachments', function (Blueprint $table) {
+            $table->dropMorphs('referencable');
             $table->dropMorphs('processable');
             $table->dropIndex(['status']);
             $table->dropColumn(['status', 'review_reason', 'error']);
