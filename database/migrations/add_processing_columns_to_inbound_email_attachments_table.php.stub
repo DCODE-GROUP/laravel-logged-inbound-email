@@ -26,14 +26,16 @@ return new class extends Migration
             // with after() on all supported Laravel versions.
             $table->string('referencable_type')->nullable()->after('processable_id');
             $table->unsignedBigInteger('referencable_id')->nullable()->after('referencable_type');
-            $table->index(['referencable_type', 'referencable_id']);
+            // Explicit index name: the default (65 chars) exceeds MySQL's
+            // 64-char identifier limit.
+            $table->index(['referencable_type', 'referencable_id'], 'inbound_email_attachments_referencable_index');
         });
     }
 
     public function down(): void
     {
         Schema::table('inbound_email_attachments', function (Blueprint $table) {
-            $table->dropMorphs('referencable');
+            $table->dropMorphs('referencable', 'inbound_email_attachments_referencable_index');
             $table->dropMorphs('processable');
             $table->dropIndex(['status']);
             $table->dropColumn(['status', 'review_reason', 'error']);
