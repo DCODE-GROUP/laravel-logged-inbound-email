@@ -1,5 +1,6 @@
 <?php
 
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailAttachmentStatus;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailStatus;
 use Dcodegroup\LaravelLoggedInboundEmail\Models\InboundEmail;
 use Dcodegroup\LaravelLoggedInboundEmail\Models\InboundEmailAttachment;
@@ -60,4 +61,47 @@ it('does not run the soft delete cascade twice when force deleting', function ()
     $inboundEmail->forceDelete();
 
     $this->assertDatabaseCount('inbound_emails', 0);
+});
+
+it('defaults a new attachment to a null status', function (): void {
+    $inboundEmail = InboundEmail::factory()->create();
+
+    $attachment = $inboundEmail->attachments()->create([
+        'filename' => 'invoice.pdf',
+        'disk' => 'local',
+        'path' => 'inbound-email-attachments/1/invoice.pdf',
+    ]);
+
+    expect($attachment->fresh()->status)->toBeNull()
+        ->and($attachment->fresh()->review_reason)->toBeNull()
+        ->and($attachment->fresh()->error)->toBeNull()
+        ->and($attachment->fresh()->processable)->toBeNull();
+});
+
+it('records processing outcome, review reason and processable link on an attachment', function (): void {
+    $inboundEmail = InboundEmail::factory()->create();
+    $related = InboundEmail::factory()->create();
+
+    $attachment = $inboundEmail->attachments()->create([
+        'filename' => 'order.pdf',
+        'disk' => 'local',
+        'path' => 'inbound-email-attachments/1/order.pdf',
+    ]);
+
+    $attachment->update([
+        'status' => InboundEmailAttachmentStatus::Processed,
+        'review_reason' => 'No match found.',
+        'processable_type' => $related->getMorphClass(),
+        'processable_id' => $related->getKey(),
+    ]);
+
+    $fresh = $attachment->fresh();
+
+    expect($fresh->status)->toBe(InboundEmailAttachmentStatus::Processed)
+        ->and($fresh->review_reason)->toBe('No match found.')
+        ->and($fresh->processable->is($related))->toBeTrue();
+
+    $attachment->update(['status' => InboundEmailAttachmentStatus::Failed, 'error' => 'boom']);
+
+    expect($attachment->fresh()->error)->toBe('boom');
 });

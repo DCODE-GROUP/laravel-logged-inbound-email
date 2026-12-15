@@ -19,7 +19,8 @@ class InboundEmailServiceProvider extends PackageServiceProvider
             ->name('laravel-logged-inbound-email')
             ->hasConfigFile('inbound-email')
             ->hasMigration('create_inbound_emails_table')
-            ->hasMigration('create_inbound_email_attachments_table');
+            ->hasMigration('create_inbound_email_attachments_table')
+            ->hasMigration('add_processing_columns_to_inbound_email_attachments_table');
     }
 
     public function packageRegistered(): void
