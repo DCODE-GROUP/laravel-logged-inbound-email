@@ -19,14 +19,16 @@ return new class extends Migration
 
             // Whatever business record this attachment produced. The package
             // never populates this; only the consuming app does.
-            $table->nullableMorphs('processable');
+            // Explicit index name: the default exceeds MySQL's 64-char limit
+            // once a table prefix is configured.
+            $table->nullableMorphs('processable', 'inbound_email_attachments_processable_index');
         });
     }
 
     public function down(): void
     {
         Schema::table('inbound_email_attachments', function (Blueprint $table) {
-            $table->dropMorphs('processable');
+            $table->dropMorphs('processable', 'inbound_email_attachments_processable_index');
             $table->dropIndex(['status']);
             $table->dropColumn(['status', 'review_reason', 'error']);
         });
