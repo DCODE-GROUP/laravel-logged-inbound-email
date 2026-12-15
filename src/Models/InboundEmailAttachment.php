@@ -2,8 +2,10 @@
 
 namespace Dcodegroup\LaravelLoggedInboundEmail\Models;
 
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailAttachmentStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -19,6 +21,11 @@ use Illuminate\Support\Carbon;
  * @property string $path
  * @property string|null $content_type
  * @property int|null $size
+ * @property InboundEmailAttachmentStatus $status
+ * @property string|null $review_reason
+ * @property string|null $error
+ * @property string|null $processable_type
+ * @property int|string|null $processable_id
  * @property Carbon|null $deleted_at
  */
 class InboundEmailAttachment extends Model
@@ -30,10 +37,30 @@ class InboundEmailAttachment extends Model
     protected $guarded = [];
 
     /**
+     * Declared as a property: Laravel 10 does not read a `casts()` method.
+     *
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'status' => InboundEmailAttachmentStatus::class,
+    ];
+
+    /**
      * @return BelongsTo<InboundEmail, $this>
      */
     public function inboundEmail(): BelongsTo
     {
         return $this->belongsTo(InboundEmail::class);
+    }
+
+    /**
+     * Whatever business record this attachment produced. Never populated by
+     * the package itself.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function processable(): MorphTo
+    {
+        return $this->morphTo();
     }
 }

@@ -4,6 +4,7 @@ namespace Dcodegroup\LaravelLoggedInboundEmail\Support;
 
 use Dcodegroup\LaravelLoggedInboundEmail\Contracts\EmailBasedTenantResolver;
 use Dcodegroup\LaravelLoggedInboundEmail\Contracts\InboundWebhookHandler;
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailAttachmentStatus;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailStatus;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\Provider;
 use Dcodegroup\LaravelLoggedInboundEmail\InboundMessage;
@@ -247,6 +248,7 @@ class InboundEmailRecorder
                 'path' => $path,
                 'content_type' => $contentType,
                 'size' => strlen($content),
+                'status' => InboundEmailAttachmentStatus::Pending,
             ]);
         }
     }
