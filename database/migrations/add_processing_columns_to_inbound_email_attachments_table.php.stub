@@ -22,13 +22,9 @@ return new class extends Migration
             $table->nullableMorphs('processable');
 
             // Record the attachment relates to (e.g. the model it belongs to).
-            // Explicit columns (not nullableMorphs) so they can be placed
-            // with after() on all supported Laravel versions.
-            $table->string('referencable_type')->nullable()->after('processable_id');
-            $table->unsignedBigInteger('referencable_id')->nullable()->after('referencable_type');
             // Explicit index name: the default (65 chars) exceeds MySQL's
             // 64-char identifier limit.
-            $table->index(['referencable_type', 'referencable_id'], 'inbound_email_attachments_referencable_index');
+            $table->nullableMorphs('referencable', 'inbound_email_attachments_referencable_index');
         });
     }
 
