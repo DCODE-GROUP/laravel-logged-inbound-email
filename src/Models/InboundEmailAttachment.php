@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $path
  * @property string|null $content_type
  * @property int|null $size
- * @property InboundEmailAttachmentStatus $status
+ * @property InboundEmailAttachmentStatus|null $status
  * @property string|null $review_reason
  * @property string|null $error
  * @property string|null $processable_type

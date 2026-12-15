@@ -63,7 +63,7 @@ it('does not run the soft delete cascade twice when force deleting', function ()
     $this->assertDatabaseCount('inbound_emails', 0);
 });
 
-it('defaults a new attachment to pending status', function (): void {
+it('defaults a new attachment to a null status', function (): void {
     $inboundEmail = InboundEmail::factory()->create();
 
     $attachment = $inboundEmail->attachments()->create([
@@ -72,7 +72,7 @@ it('defaults a new attachment to pending status', function (): void {
         'path' => 'inbound-email-attachments/1/invoice.pdf',
     ]);
 
-    expect($attachment->fresh()->status)->toBe(InboundEmailAttachmentStatus::Pending)
+    expect($attachment->fresh()->status)->toBeNull()
         ->and($attachment->fresh()->review_reason)->toBeNull()
         ->and($attachment->fresh()->error)->toBeNull()
         ->and($attachment->fresh()->processable)->toBeNull();

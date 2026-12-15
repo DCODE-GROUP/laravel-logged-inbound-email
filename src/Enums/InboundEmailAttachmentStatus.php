@@ -5,7 +5,8 @@ namespace Dcodegroup\LaravelLoggedInboundEmail\Enums;
 /**
  * The processing lifecycle of an InboundEmailAttachment record.
  *
- * The package only creates attachments, as Pending (the column default).
+ * The package only creates attachments, with a null status (the column is
+ * nullable and defaults to null).
  * Every later transition is set by the consuming app via a plain attribute
  * assignment, e.g. `$attachment->update(['status' => self::Processed])`.
  * Whether an attachment needs human review is signalled by a non-null

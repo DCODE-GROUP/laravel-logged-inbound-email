@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('inbound_email_attachments', function (Blueprint $table) {
             // Processing lifecycle (see InboundEmailAttachmentStatus).
-            $table->string('status')->default('pending')->index()->after('size');
+            $table->string('status')->nullable()->default(null)->index()->after('size');
 
             // Why a human should look at this attachment; set by the
             // consuming app. Non-null means "needs review".

@@ -20,7 +20,7 @@ A file attached to an inbound email, persisted to a configurable filesystem disk
 _Avoid_: Media, file
 
 **InboundEmailAttachment status**:
-The processing lifecycle of an `InboundEmailAttachment`: Pending → Processing → Processed, or Failed, or NotRelevant. The package only creates rows, as `Pending`; every transition is set by the consuming app. There is no review status: a non-null `review_reason` (free-form text written by the app) means the attachment needs human review, regardless of status.
+The processing lifecycle of an `InboundEmailAttachment`: Processing → Processed, or Failed, or NotRelevant (also `Pending`, never set by the package). The column is nullable and defaults to null; the package only creates rows with a null status, and every transition is set by the consuming app. There is no review status: a non-null `review_reason` (free-form text written by the app) means the attachment needs human review, regardless of status.
 **payload** (on InboundEmail):
 The verbatim webhook body exactly as the provider sent it, stored unmodified for audit purposes. Distinct from the normalized columns (`from`, `to`, `subject`, etc.), which hold the parsed values extracted from that payload — mirroring the column layout of `trady`'s `InboundEmail` model.
 
