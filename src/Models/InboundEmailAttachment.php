@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 /**
@@ -144,51 +143,6 @@ class InboundEmailAttachment extends Model
     }
 
     /**
-     * When multi-tenancy is on, a record that carries a tenant_id must belong
-     * to the same tenant as this source.
-     */
-    protected function assertSameTenant(Model $record): void
-    {
-        if (! (bool) config('inbound-email.multi_tenant_enabled')) {
-            return;
-        }
-
-        $attributes = $record->getAttributes();
-
-        if (! array_key_exists('tenant_id', $attributes)) {
-            // Not loaded: read it, unless the record has no tenant column at all.
-            if (! $record->exists || ! Schema::connection($record->getConnectionName())->hasColumn($record->getTable(), 'tenant_id')) {
-                return;
-            }
-
-            $attributes['tenant_id'] = $record->newQuery()->whereKey($record->getKey())->value('tenant_id');
-        }
-
-        $recordTenantId = $attributes['tenant_id'];
-        $sourceTenantId = $this->sourceTenantId();
-
-        if ($recordTenantId === null && $sourceTenantId === null) {
-            return;
-        }
-
-        if ($sourceTenantId === null || $recordTenantId === null || (string) $recordTenantId !== (string) $sourceTenantId) {
-            throw new InvalidArgumentException('Cannot link a record from a different tenant.');
-        }
-    }
-
-    /**
-     * Tenant of the parent email, including a soft-deleted parent.
-     */
-    protected function sourceTenantId(): mixed
-    {
-        if ($this->relationLoaded('inboundEmail')) {
-            return $this->inboundEmail?->getAttribute('tenant_id');
-        }
-
-        return InboundEmail::withTrashed()->whereKey($this->inbound_email_id)->value('tenant_id');
-    }
-
-    /**
      * @param  class-string  $class
      */
     protected function assertModelClass(string $class): void
@@ -200,14 +154,25 @@ class InboundEmailAttachment extends Model
 
     protected function linkRecord(Model $record, InboundEmailRecordRelationship $relationship): InboundEmailRecord
     {
-        $this->assertSameTenant($record);
-
-        /** @var InboundEmailRecord */
-        return $this->recordLinks()->firstOrCreate([
+        $attributes = [
             'record_type' => $record->getMorphClass(),
             'record_id' => $record->getKey(),
             'relationship' => $relationship->value,
-        ]);
+        ];
+
+        $existing = $this->recordLinks()->where($attributes)->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        // Validated on create by InboundEmailRecord; hand it the models we hold.
+        $link = $this->recordLinks()->make($attributes);
+        $link->setRelation('source', $this);
+        $link->setRelation('record', $record);
+        $link->save();
+
+        return $link;
     }
 
     /**

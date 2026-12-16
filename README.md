@@ -243,6 +243,10 @@ $order->inboundEmailAttachments;
 
 Force-deleting a source removes its links; soft-deleting keeps them. With `HasInboundEmailRecords`, deleting your own record also removes its links (soft deletes keep them). When `multi_tenant_enabled` is on, `link*` throws if the record's `tenant_id` differs from the source's, or only one of them is null (a record without a `tenant_id` column is not checked). The `*Records($class)` readers throw unless `$class` is an Eloquent model.
 
+Creating an `InboundEmailRecord` directly is validated the same way (tenant match, and only emails take `Contact`). Changing a source email's `tenant_id` from one tenant to another removes the links made under the old tenant; the first assignment keeps them.
+
+Limits: link keys are integer morphs, so host records with UUID or string primary keys are not supported. Cleanup of a host record's links runs on model deletes; query-builder deletes (`Order::where(...)->delete()`), raw `DB::table` deletes and database cascades fire no model events, so delete or unlink those links yourself.
+
 ### Upgrading
 
 Publish and run the new migrations (`create_inbound_email_records_table`, then `migrate_and_drop_inbound_email_morphs`). The second copies any existing `contactable`, `processable` and `referencable` values into links before dropping those columns. Rolling it back restores the columns but is lossy when a source has several records of one relationship.

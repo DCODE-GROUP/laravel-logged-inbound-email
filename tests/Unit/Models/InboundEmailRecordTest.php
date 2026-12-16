@@ -208,6 +208,44 @@ it('allows linking when both source and record have no tenant', function (): voi
     expect($this->email->linkCreated($record))->toBeInstanceOf(InboundEmailRecord::class);
 });
 
+it('validates links created directly on the pivot', function (): void {
+    $record = HostRecord::create();
+
+    expect(fn () => InboundEmailRecord::create([
+        'source_type' => $this->attachment->getMorphClass(),
+        'source_id' => $this->attachment->getKey(),
+        'record_type' => $record->getMorphClass(),
+        'record_id' => $record->getKey(),
+        'relationship' => Relationship::Contact->value,
+    ]))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => InboundEmailRecord::create([
+            'source_type' => 'missing',
+            'source_id' => 1,
+            'record_type' => $record->getMorphClass(),
+            'record_id' => $record->getKey(),
+            'relationship' => Relationship::Created->value,
+        ]))->toThrow(InvalidArgumentException::class)
+        ->and(InboundEmailRecord::count())->toBe(0);
+});
+
+it('removes links when a source tenant changes, but not on first assignment', function (): void {
+    Schema::table('inbound_emails', fn (Blueprint $table) => $table->unsignedBigInteger('tenant_id')->nullable());
+    config(['inbound-email.multi_tenant_enabled' => true]);
+
+    $email = InboundEmail::factory()->create();
+    $attachment = $email->attachments()->create(['filename' => 'a.pdf', 'disk' => 'local', 'path' => 'a.pdf']);
+    $record = HostRecord::create();
+
+    $email->linkCreated($record);
+    $attachment->linkReferenced($record);
+
+    $email->update(['tenant_id' => 1]);
+    expect(InboundEmailRecord::count())->toBe(2);
+
+    $email->update(['tenant_id' => 2]);
+    expect(InboundEmailRecord::count())->toBe(0);
+});
+
 it('does not check tenancy when multi-tenancy is disabled', function (): void {
     $this->email->setAttribute('tenant_id', 1);
 
