@@ -209,6 +209,13 @@ it('refuses to link a record from another tenant when multi-tenancy is enabled',
         ->and($this->email->linkCreated($same)->record_id)->toBe($same->getKey());
 });
 
+it('refuses a record with no tenant column when multi-tenancy is enabled', function (): void {
+    config(['inbound-email.multi_tenant_enabled' => true]);
+
+    expect(fn () => $this->email->linkCreated(HostRecord::create()))->toThrow(InvalidArgumentException::class)
+        ->and(InboundEmailRecord::count())->toBe(0);
+});
+
 it('allows linking when both source and record have no tenant', function (): void {
     config(['inbound-email.multi_tenant_enabled' => true]);
 

@@ -96,9 +96,9 @@ class InboundEmailRecord extends MorphPivot
         $attributes = $record->getOriginal(); // last persisted values, not unsaved changes
 
         if (! array_key_exists('tenant_id', $attributes)) {
-            // Not loaded: read it, unless the record has no tenant column at all.
+            // Not loaded: read it. A record with no tenant column cannot be tenant-checked.
             if (! $record->exists || ! Schema::connection($record->getConnectionName())->hasColumn($record->getTable(), 'tenant_id')) {
-                return;
+                throw new InvalidArgumentException('Cannot link a record without a tenant_id when multi-tenancy is enabled.');
             }
 
             $attributes['tenant_id'] = $record->newQuery()->whereKey($record->getKey())->value('tenant_id');
