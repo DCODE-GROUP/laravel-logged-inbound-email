@@ -2,6 +2,7 @@
 
 namespace Dcodegroup\LaravelLoggedInboundEmail\Database\Factories;
 
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailErrorCode;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailStatus;
 use Dcodegroup\LaravelLoggedInboundEmail\Models\InboundEmail;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -35,5 +36,19 @@ class InboundEmailFactory extends Factory
             'status' => InboundEmailStatus::Received,
             'error' => null,
         ];
+    }
+
+    public function failed(?InboundEmailErrorCode $code = null, string $error = 'Processing failed'): static
+    {
+        return $this->state(fn (): array => [
+            'status' => InboundEmailStatus::Failed,
+            'error' => $error,
+            'error_code' => $code,
+        ]);
+    }
+
+    public function acknowledged(): static
+    {
+        return $this->state(fn (): array => ['acknowledged_at' => now()]);
     }
 }

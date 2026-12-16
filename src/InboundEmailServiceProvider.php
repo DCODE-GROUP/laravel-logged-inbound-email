@@ -22,7 +22,9 @@ class InboundEmailServiceProvider extends PackageServiceProvider
             ->hasMigration('create_inbound_email_attachments_table')
             ->hasMigration('add_processing_columns_to_inbound_email_attachments_table')
             ->hasMigration('create_inbound_email_records_table')
-            ->hasMigration('migrate_and_drop_inbound_email_morphs');
+            ->hasMigration('migrate_and_drop_inbound_email_morphs')
+            ->hasMigration('add_error_code_to_inbound_email_tables')
+            ->hasMigration('add_acknowledgement_columns_to_inbound_emails_table');
     }
 
     public function packageRegistered(): void

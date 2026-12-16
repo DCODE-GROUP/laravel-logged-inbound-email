@@ -251,6 +251,29 @@ Limits: link keys are integer morphs, so host records with UUID or string primar
 
 Publish and run the new migrations (`create_inbound_email_records_table`, then `migrate_and_drop_inbound_email_morphs`). The second copies any existing `contactable`, `processable` and `referencable` values into links before dropping those columns. Rolling it back restores the columns but is lossy when a source has several records of one relationship.
 
+## Error codes, acknowledgement and reprocessing
+
+Set a machine-readable `error_code` (`InboundEmailErrorCode`) alongside `error` on an email or attachment from your job; the package never sets it.
+
+```php
+$inboundEmail->update([
+    'status' => InboundEmailStatus::Failed,
+    'error' => 'No client matches the sender',
+    'error_code' => InboundEmailErrorCode::ClientNotFound,
+]);
+
+InboundEmail::query()->needsAttention()->get(); // unacknowledged, not Duplicate, and Failed / error_code / an attachment with error_code or review_reason
+$inboundEmail->needs_attention;                 // same rule for one email
+
+$inboundEmail->acknowledge($user);              // optional actor (any model); a no-op if already acknowledged
+$inboundEmail->acknowledgedBy;                  // the actor, if any
+InboundEmail::query()->acknowledged()->get();
+
+$inboundEmail->reprocess();                     // clears errors, acknowledgement and attachment state, sets status Received, redispatches your job
+```
+
+These methods do no authorization or tenant scoping, and `reprocess()` does not check the current status. Scope your queries and gate the call in your app.
+
 ## Development
 
 ```bash

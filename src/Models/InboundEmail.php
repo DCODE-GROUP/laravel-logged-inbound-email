@@ -3,18 +3,23 @@
 namespace Dcodegroup\LaravelLoggedInboundEmail\Models;
 
 use Dcodegroup\LaravelLoggedInboundEmail\Database\Factories\InboundEmailFactory;
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailErrorCode;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailRecordRelationship;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailStatus;
 use Dcodegroup\LaravelLoggedInboundEmail\Observers\InboundEmailObserver;
+use Dcodegroup\LaravelLoggedInboundEmail\Support\InboundEmailJobDispatcher;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -39,6 +44,9 @@ use RuntimeException;
  * @property Carbon|null $received_at
  * @property InboundEmailStatus $status
  * @property string|null $error
+ * @property InboundEmailErrorCode|null $error_code
+ * @property Carbon|null $acknowledged_at
+ * @property-read bool $needs_attention
  * @property string|null $organization_alias
  * @property int|null $tenant_id Only present when multi_tenant_enabled is true.
  * @property Carbon|null $deleted_at
@@ -74,6 +82,8 @@ class InboundEmail extends Model
         'metadata' => 'array',
         'received_at' => 'datetime',
         'status' => InboundEmailStatus::class,
+        'error_code' => InboundEmailErrorCode::class,
+        'acknowledged_at' => 'datetime',
     ];
 
     /**
@@ -111,6 +121,136 @@ class InboundEmail extends Model
         }
 
         return $this->belongsTo($tenantModel);
+    }
+
+    /**
+     * Who acknowledged this email (any model), if anyone.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function acknowledgedBy(): MorphTo
+    {
+        return $this->morphTo('acknowledged_by');
+    }
+
+    /**
+     * Emails a human should look at: not a duplicate, not yet acknowledged,
+     * and either failed, carrying an error code, or having an attachment with
+     * an error code or a review reason.
+     *
+     * @param  Builder<InboundEmail>  $query
+     * @return Builder<InboundEmail>
+     */
+    public function scopeNeedsAttention(Builder $query): Builder
+    {
+        return $query
+            ->where('status', '!=', InboundEmailStatus::Duplicate->value)
+            ->whereNull('acknowledged_at')
+            ->where(function (Builder $query): void {
+                $query->where('status', InboundEmailStatus::Failed->value)
+                    ->orWhereNotNull('error_code')
+                    ->orWhereHas('attachments', function (Builder $attachments): void {
+                        $attachments->where(function (Builder $attachments): void {
+                            $attachments->whereNotNull('error_code')->orWhereNotNull('review_reason');
+                        });
+                    });
+            });
+    }
+
+    /**
+     * @param  Builder<InboundEmail>  $query
+     * @return Builder<InboundEmail>
+     */
+    public function scopeAcknowledged(Builder $query): Builder
+    {
+        return $query->whereNotNull('acknowledged_at');
+    }
+
+    /**
+     * Whether this email needs a human; mirrors scopeNeedsAttention. Uses the
+     * loaded attachments relation when present, otherwise queries.
+     *
+     * @return Attribute<bool, never>
+     */
+    protected function needsAttention(): Attribute
+    {
+        return Attribute::get(function (): bool {
+            if ($this->status === InboundEmailStatus::Duplicate || $this->acknowledged_at !== null) {
+                return false;
+            }
+
+            if ($this->status === InboundEmailStatus::Failed || $this->error_code !== null) {
+                return true;
+            }
+
+            if ($this->relationLoaded('attachments')) {
+                return $this->attachments->contains(
+                    fn (InboundEmailAttachment $attachment): bool => $attachment->error_code !== null
+                        || $attachment->review_reason !== null
+                );
+            }
+
+            return $this->attachments()
+                ->where(function (Builder $attachments): void {
+                    $attachments->whereNotNull('error_code')->orWhereNotNull('review_reason');
+                })
+                ->exists();
+        });
+    }
+
+    /**
+     * Mark this email as dealt with, optionally recording who did it (any
+     * model). Does not change status or error_code. Already-acknowledged
+     * emails are left untouched, preserving the original time and actor.
+     */
+    public function acknowledge(?Model $by = null): static
+    {
+        if ($this->acknowledged_at !== null) {
+            return $this;
+        }
+
+        $this->acknowledged_at = now();
+
+        if ($by !== null) {
+            $this->acknowledgedBy()->associate($by);
+        }
+
+        $this->save();
+
+        return $this;
+    }
+
+    /**
+     * Retry processing: clear failure and acknowledgement state on the email
+     * and its attachments, mark it Received again, and dispatch the configured
+     * processing job as the webhook would.
+     */
+    public function reprocess(): static
+    {
+        DB::transaction(function (): void {
+            $this->forceFill([
+                'status' => InboundEmailStatus::Received,
+                'error' => null,
+                'error_code' => null,
+                'acknowledged_at' => null,
+                'acknowledged_by_type' => null,
+                'acknowledged_by_id' => null,
+            ])->save();
+
+            $this->attachments()->withTrashed()->update([
+                'status' => null,
+                'review_reason' => null,
+                'error' => null,
+                'error_code' => null,
+            ]);
+        });
+
+        $this->unsetRelation('attachments');
+        $this->unsetRelation('acknowledgedBy');
+
+        app(InboundEmailJobDispatcher::class)->dispatch($this, (string) $this->organization_alias);
+
+        return $this;
     }
 
     /**
