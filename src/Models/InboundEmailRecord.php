@@ -93,7 +93,7 @@ class InboundEmailRecord extends MorphPivot
             throw new InvalidArgumentException('Link record does not exist.');
         }
 
-        $attributes = $record->getAttributes();
+        $attributes = $record->getOriginal(); // last persisted values, not unsaved changes
 
         if (! array_key_exists('tenant_id', $attributes)) {
             // Not loaded: read it, unless the record has no tenant column at all.
@@ -127,11 +127,11 @@ class InboundEmailRecord extends MorphPivot
     protected function sourceTenantId(Model $source): mixed
     {
         if (! $source instanceof InboundEmailAttachment) {
-            return $source->getAttribute('tenant_id');
+            return $source->getOriginal('tenant_id');
         }
 
         if ($source->relationLoaded('inboundEmail')) {
-            return $source->inboundEmail?->getAttribute('tenant_id');
+            return $source->inboundEmail?->getOriginal('tenant_id');
         }
 
         return InboundEmail::withTrashed()->whereKey($source->inbound_email_id)->value('tenant_id');

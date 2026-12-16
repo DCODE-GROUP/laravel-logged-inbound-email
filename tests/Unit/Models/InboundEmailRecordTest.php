@@ -23,6 +23,15 @@ beforeEach(function (): void {
     ]);
 });
 
+function tenantColumns(): void
+{
+    foreach (['inbound_emails', 'host_records'] as $table) {
+        if (! Schema::hasColumn($table, 'tenant_id')) {
+            Schema::table($table, fn (Blueprint $blueprint) => $blueprint->unsignedBigInteger('tenant_id')->nullable());
+        }
+    }
+}
+
 it('links an inbound email to a record under each relationship', function (): void {
     $record = HostRecord::create(['name' => 'a']);
 
@@ -189,11 +198,11 @@ it('does not mix emails and attachments that share an id in the trait relations'
 it('refuses to link a record from another tenant when multi-tenancy is enabled', function (): void {
     config(['inbound-email.multi_tenant_enabled' => true]);
 
-    $this->email->setAttribute('tenant_id', 1);
-    $this->attachment->setRelation('inboundEmail', $this->email);
+    tenantColumns();
+    $this->email->update(['tenant_id' => 1]);
 
-    $other = HostRecord::create()->setAttribute('tenant_id', 2);
-    $same = HostRecord::create()->setAttribute('tenant_id', 1);
+    $other = HostRecord::create(['tenant_id' => 2]);
+    $same = HostRecord::create(['tenant_id' => 1]);
 
     expect(fn () => $this->email->linkCreated($other))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $this->attachment->linkReferenced($other))->toThrow(InvalidArgumentException::class)
@@ -203,7 +212,9 @@ it('refuses to link a record from another tenant when multi-tenancy is enabled',
 it('allows linking when both source and record have no tenant', function (): void {
     config(['inbound-email.multi_tenant_enabled' => true]);
 
-    $record = HostRecord::create()->setAttribute('tenant_id', null);
+    tenantColumns();
+
+    $record = HostRecord::create();
 
     expect($this->email->linkCreated($record))->toBeInstanceOf(InboundEmailRecord::class);
 });
@@ -229,7 +240,7 @@ it('validates links created directly on the pivot', function (): void {
 });
 
 it('removes links when a source tenant changes, but not on first assignment', function (): void {
-    Schema::table('inbound_emails', fn (Blueprint $table) => $table->unsignedBigInteger('tenant_id')->nullable());
+    tenantColumns();
     config(['inbound-email.multi_tenant_enabled' => true]);
 
     $email = InboundEmail::factory()->create();
@@ -247,9 +258,10 @@ it('removes links when a source tenant changes, but not on first assignment', fu
 });
 
 it('does not check tenancy when multi-tenancy is disabled', function (): void {
-    $this->email->setAttribute('tenant_id', 1);
+    tenantColumns();
+    $this->email->update(['tenant_id' => 1]);
 
-    $record = HostRecord::create()->setAttribute('tenant_id', 2);
+    $record = HostRecord::create(['tenant_id' => 2]);
 
     expect($this->email->linkCreated($record))->toBeInstanceOf(InboundEmailRecord::class);
 });
