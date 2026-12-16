@@ -8,4 +8,19 @@ parameters:
 
     level: 6
 
-    ignoreErrors: []
+    ignoreErrors:
+        # Chaining Eloquent builder calls through a relation or a generic
+        # model (the record-link queries) is reported by strict-rules as a
+        # "dynamic call to static method"; the calls are ordinary instance
+        # calls.
+        -
+            identifier: staticMethod.dynamicCall
+            message: '#^Dynamic call to static method Illuminate\\Database\\Eloquent\\Builder<#'
+            paths:
+                - src/Models/InboundEmail.php
+                - src/Models/InboundEmailAttachment.php
+                - src/Observers/*
+        # Opt-in trait for consuming apps; nothing in the package uses it.
+        -
+            identifier: trait.unused
+            path: src/Concerns/HasInboundEmailRecords.php
