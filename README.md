@@ -26,9 +26,7 @@ This copies `config/inbound-email.php` into your app. Until you publish, the pac
 
 ---
 
-## Routes
-
-Routes are registered under a configurable **prefix** (default `webhooks/inbound`). Middleware defaults to `api` (no session/CSRF). If you switch to `web`, add these paths to `VerifyCsrfToken` `$except` or use stateless verification.
+## RoutesRoutes are registered under a configurable **prefix** (default `webhooks/inbound`). Middleware defaults to `api` (no session/CSRF). If you switch to `web`, add these paths to `VerifyCsrfToken` `$except` or use stateless verification.
 
 ### Single-tenant (default)
 
@@ -57,9 +55,7 @@ Set `INBOUND_EMAIL_ORG_IN_ROUTE=true` or `config(['inbound-email.organization_in
 POST {prefix}/{orgAlias}/{provider}
 ```
 
-Example: `POST https://your-app.test/webhooks/inbound/acme-corp/mailgun`
-
-- **`{orgAlias}`** — Your tenant slug (per organization). It must match the regex in `organization_alias_pattern` (default: slug-like ASCII; see `config/inbound-email.php`).
+Example: `POST https://your-app.test/webhooks/inbound/acme-corp/mailgun`- **`{orgAlias}`** — Your tenant slug (per organization). It must match the regex in `organization_alias_pattern` (default: slug-like ASCII; see `config/inbound-email.php`).
 - The job receives **`$orgAlias` as a separate constructor argument** from the normalized message array (see [Processing messages](#processing-messages)).
 
 **Switching modes:** With multi-tenant routes enabled, old single-segment URLs such as `POST /webhooks/inbound/mailgun` are **not** registered. Point each provider’s webhook at the per-organization URL instead.
@@ -87,8 +83,7 @@ To use your own scheme instead of plus-addressing, set `INBOUND_EMAIL_TENANT_RES
 ```php
 use Dcodegroup\LaravelLoggedInboundEmail\Contracts\EmailBasedTenantResolver;
 
-class SubdomainTenantResolver implements EmailBasedTenantResolver
-{
+class SubdomainTenantResolver implements EmailBasedTenantResolver{
     public function resolve(array $recipients): ?string
     {
         // Your own parsing/lookup logic here.
@@ -117,9 +112,7 @@ The class is resolved via the container, so it may declare its own constructor d
 | `INBOUND_EMAIL_QUEUE_CONNECTION` | Optional queue connection for the dispatch. |
 | `INBOUND_EMAIL_QUEUE` | Optional queue name for the dispatch. |
 
-Provider secrets and options (set only what you use):
-
-| Env | Provider |
+Provider secrets and options (set only what you use):| Env | Provider |
 | --- | -------- |
 | `INBOUND_EMAIL_MAILGUN_SIGNING_KEY` | Mailgun |
 | `INBOUND_EMAIL_POSTMARK_WEBHOOK_SECRET` | Postmark |
@@ -147,9 +140,7 @@ Rebuild the DTO in `handle()`:
 
 ```php
 $inbound = \Dcodegroup\LaravelLoggedInboundEmail\InboundMessage::fromArray($this->message);
-```
-
-### Dispatch behavior
+```### Dispatch behavior
 
 | `organization_in_route` | Call |
 | ------------------------ | ---- |
@@ -177,8 +168,7 @@ final class HandleInboundEmail implements ProcessesInboundEmail
 
     /**
      * @param  array<string, mixed>  $message
-     */
-    public function __construct(
+     */    public function __construct(
         public array $message,
         public string $orgAlias = '',
     ) {}
@@ -210,6 +200,56 @@ $this->app->boot(function (): void {
 ```
 
 ---
+
+## Linking records
+
+Link an `InboundEmail` or an `InboundEmailAttachment` to your own models. The package never creates links; call these from your job. Links live in one table (`inbound_email_records`), and a record can be linked many times, with several relationships.
+
+```php
+$email->linkCreated($order);       // the order this email produced
+$email->linkReferenced($customer); // a record the email mentions
+$email->linkContact($contact);     // who it came from (emails only)
+
+$attachment->linkCreated($invoice);
+$attachment->linkReferenced($job);
+```
+
+`link*` is idempotent and returns the `InboundEmailRecord` link. Read and remove links:
+
+```php
+$email->createdRecords(Order::class)->get();      // Eloquent query on Order
+$email->referencedRecords(Customer::class)->get();
+$email->contactRecords(Contact::class)->first();
+
+$email->recordLinks;          // every link (also createdRecordLinks(), referencedRecordLinks(), contactRecordLinks())
+$email->unlinkRecord($order); // all relationships; pass an InboundEmailRecordRelationship to limit
+```
+
+To navigate from your model back to its emails, add the optional trait:
+
+```php
+use Dcodegroup\LaravelLoggedInboundEmail\Concerns\HasInboundEmailRecords;
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailRecordRelationship;
+
+class Order extends Model
+{
+    use HasInboundEmailRecords;
+}
+
+$order->inboundEmails;                                           // all linked emails
+$order->inboundEmails(InboundEmailRecordRelationship::Created)->get();
+$order->inboundEmailAttachments;
+```
+
+Force-deleting a source removes its links; soft-deleting keeps them. With `HasInboundEmailRecords`, deleting your own record also removes its links (soft deletes keep them). When `multi_tenant_enabled` is on, `link*` throws if the record's `tenant_id` differs from the source's, or only one of them is null. The `*Records($class)` readers throw unless `$class` is an Eloquent model.
+
+Creating an `InboundEmailRecord` directly is validated the same way (tenant match, and only emails take `Contact`). Changing a source email's `tenant_id` from one tenant to another removes the links made under the old tenant; the first assignment keeps them. The same applies to a host record using `HasInboundEmailRecords` when its own `tenant_id` changes. On a multi-tenant install every linkable model needs a `tenant_id` column: linking a record without one throws.
+
+Limits: link keys are integer morphs, so host records with UUID or string primary keys are not supported. Cleanup of a host record's links runs on model deletes; query-builder deletes (`Order::where(...)->delete()`), raw `DB::table` deletes and database cascades fire no model events, so delete or unlink those links yourself.
+
+### Upgrading
+
+Publish and run the new migrations (`create_inbound_email_records_table`, then `migrate_and_drop_inbound_email_morphs`). The second copies any existing `contactable`, `processable` and `referencable` values into links before dropping those columns. Rolling it back restores the columns but is lossy when a source has several records of one relationship.
 
 ## Development
 

@@ -74,13 +74,11 @@ it('defaults a new attachment to a null status', function (): void {
 
     expect($attachment->fresh()->status)->toBeNull()
         ->and($attachment->fresh()->review_reason)->toBeNull()
-        ->and($attachment->fresh()->error)->toBeNull()
-        ->and($attachment->fresh()->processable)->toBeNull();
+        ->and($attachment->fresh()->error)->toBeNull();
 });
 
-it('records processing outcome, review reason and processable link on an attachment', function (): void {
+it('records processing outcome and review reason on an attachment', function (): void {
     $inboundEmail = InboundEmail::factory()->create();
-    $related = InboundEmail::factory()->create();
 
     $attachment = $inboundEmail->attachments()->create([
         'filename' => 'order.pdf',
@@ -91,15 +89,12 @@ it('records processing outcome, review reason and processable link on an attachm
     $attachment->update([
         'status' => InboundEmailAttachmentStatus::Processed,
         'review_reason' => 'No match found.',
-        'processable_type' => $related->getMorphClass(),
-        'processable_id' => $related->getKey(),
     ]);
 
     $fresh = $attachment->fresh();
 
     expect($fresh->status)->toBe(InboundEmailAttachmentStatus::Processed)
-        ->and($fresh->review_reason)->toBe('No match found.')
-        ->and($fresh->processable->is($related))->toBeTrue();
+        ->and($fresh->review_reason)->toBe('No match found.');
 
     $attachment->update(['status' => InboundEmailAttachmentStatus::Failed, 'error' => 'boom']);
 

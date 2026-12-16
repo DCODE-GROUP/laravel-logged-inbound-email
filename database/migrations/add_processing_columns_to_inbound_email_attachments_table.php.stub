@@ -16,17 +16,12 @@ return new class extends Migration
             // consuming app. Non-null means "needs review".
             $table->text('review_reason')->nullable()->after('status');
             $table->text('error')->nullable()->after('review_reason');
-
-            // Whatever business record this attachment produced. The package
-            // never populates this; only the consuming app does.
-            $table->nullableMorphs('processable');
         });
     }
 
     public function down(): void
     {
         Schema::table('inbound_email_attachments', function (Blueprint $table) {
-            $table->dropMorphs('processable');
             $table->dropIndex(['status']);
             $table->dropColumn(['status', 'review_reason', 'error']);
         });
