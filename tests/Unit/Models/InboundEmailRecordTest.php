@@ -200,6 +200,14 @@ it('refuses to link a record from another tenant when multi-tenancy is enabled',
         ->and($this->email->linkCreated($same)->record_id)->toBe($same->getKey());
 });
 
+it('allows linking when both source and record have no tenant', function (): void {
+    config(['inbound-email.multi_tenant_enabled' => true]);
+
+    $record = HostRecord::create()->setAttribute('tenant_id', null);
+
+    expect($this->email->linkCreated($record))->toBeInstanceOf(InboundEmailRecord::class);
+});
+
 it('does not check tenancy when multi-tenancy is disabled', function (): void {
     $this->email->setAttribute('tenant_id', 1);
 

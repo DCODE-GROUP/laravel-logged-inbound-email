@@ -241,7 +241,7 @@ $order->inboundEmails(InboundEmailRecordRelationship::Created)->get();
 $order->inboundEmailAttachments;
 ```
 
-Force-deleting a source removes its links; soft-deleting keeps them. With `HasInboundEmailRecords`, deleting your own record also removes its links (soft deletes keep them). When `multi_tenant_enabled` is on, `link*` throws if the record has a `tenant_id` that differs from the source's. The `*Records($class)` readers throw unless `$class` is an Eloquent model.
+Force-deleting a source removes its links; soft-deleting keeps them. With `HasInboundEmailRecords`, deleting your own record also removes its links (soft deletes keep them). When `multi_tenant_enabled` is on, `link*` throws if the record's `tenant_id` differs from the source's, or only one of them is null (a record without a `tenant_id` column is not checked). The `*Records($class)` readers throw unless `$class` is an Eloquent model.
 
 ### Upgrading
 

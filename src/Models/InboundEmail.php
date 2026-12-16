@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -236,13 +237,29 @@ class InboundEmail extends Model
      */
     protected function assertSameTenant(Model $record): void
     {
-        if (! (bool) config('inbound-email.multi_tenant_enabled') || ! array_key_exists('tenant_id', $record->getAttributes())) {
+        if (! (bool) config('inbound-email.multi_tenant_enabled')) {
             return;
         }
 
+        $attributes = $record->getAttributes();
+
+        if (! array_key_exists('tenant_id', $attributes)) {
+            // Not loaded: read it, unless the record has no tenant column at all.
+            if (! $record->exists || ! Schema::connection($record->getConnectionName())->hasColumn($record->getTable(), 'tenant_id')) {
+                return;
+            }
+
+            $attributes['tenant_id'] = $record->newQuery()->whereKey($record->getKey())->value('tenant_id');
+        }
+
+        $recordTenantId = $attributes['tenant_id'];
         $sourceTenantId = $this->getAttribute('tenant_id');
 
-        if ($sourceTenantId === null || (string) $record->getAttribute('tenant_id') !== (string) $sourceTenantId) {
+        if ($recordTenantId === null && $sourceTenantId === null) {
+            return;
+        }
+
+        if ($sourceTenantId === null || $recordTenantId === null || (string) $recordTenantId !== (string) $sourceTenantId) {
             throw new InvalidArgumentException('Cannot link a record from a different tenant.');
         }
     }

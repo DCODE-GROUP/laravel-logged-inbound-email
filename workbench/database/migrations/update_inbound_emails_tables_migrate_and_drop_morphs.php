@@ -104,6 +104,12 @@ return new class extends Migration
                         ->whereNull($type)
                         ->update([$type => $link->record_type, $id => $link->record_id]);
                 });
+
+            // The columns now hold the data; drop the links so a later up() cannot collide.
+            DB::table('inbound_email_records')
+                ->where('source_type', (new $legacy['source'])->getMorphClass())
+                ->where('relationship', $legacy['relationship'])
+                ->delete();
         }
     }
 };

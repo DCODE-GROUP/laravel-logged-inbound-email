@@ -51,7 +51,7 @@ Replace the per-model morph columns with a single polymorphic many-to-many link 
 - Migrations, as stubs with workbench copies and registration in the service provider:
   1. Edit the unreleased `add_processing_columns…` attachment stub so it no longer adds `processable` or `referencable`. `status`, `error` and `review_reason` remain.
   2. Add `create_inbound_email_records_table`.
-  3. Add `migrate_and_drop_inbound_email_morphs`, ordered after step 2, with every column access guarded by `Schema::hasColumn`. It copies with a chunked insert-select, only where both type and id are non-null, then drops the columns and their indexes:
+  3. Add `migrate_and_drop_inbound_email_morphs`, ordered after step 2, with every column access guarded by `Schema::hasColumn`. It copies with a insert-select, only where both type and id are non-null, then drops the columns and their indexes:
      - `inbound_emails.processable` becomes Created.
      - `inbound_emails.contactable` becomes Contact.
      - `inbound_email_attachments.processable` becomes Created.
@@ -82,4 +82,3 @@ Replace the per-model morph columns with a single polymorphic many-to-many link 
 
 - The `InboundEmail` morph columns are in the base create migration and have probably shipped, so the copy-then-drop migration is required for existing installs. The attachment `processable` and `referencable` columns are unreleased.
 - Confirm `CONTEXT.md` has no naming conflict with "Record link" before finalizing.
-- Draft only: not published to Kanopi, at the user's request.

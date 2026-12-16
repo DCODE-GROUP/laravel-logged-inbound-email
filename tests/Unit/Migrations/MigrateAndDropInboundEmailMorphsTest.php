@@ -160,3 +160,13 @@ it('restores the columns and the earliest link per relationship on rollback', fu
         ->and((int) $attachment->referencable_id)->toBe(44)
         ->and(DB::table('inbound_emails')->where('id', $rows['withNone']->id)->value('processable_type'))->toBeNull();
 });
+
+it('can run up again after a rollback without colliding with the unique link index', function (): void {
+    seedLegacy();
+
+    migrationStub()->up();
+    migrationStub()->down();
+    migrationStub()->up();
+
+    expect(links())->not->toBeEmpty();
+});
