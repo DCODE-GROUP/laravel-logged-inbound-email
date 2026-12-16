@@ -243,7 +243,7 @@ $order->inboundEmailAttachments;
 
 Force-deleting a source removes its links; soft-deleting keeps them. With `HasInboundEmailRecords`, deleting your own record also removes its links (soft deletes keep them). When `multi_tenant_enabled` is on, `link*` throws if the record's `tenant_id` differs from the source's, or only one of them is null (a record without a `tenant_id` column is not checked). The `*Records($class)` readers throw unless `$class` is an Eloquent model.
 
-Creating an `InboundEmailRecord` directly is validated the same way (tenant match, and only emails take `Contact`). Changing a source email's `tenant_id` from one tenant to another removes the links made under the old tenant; the first assignment keeps them.
+Creating an `InboundEmailRecord` directly is validated the same way (tenant match, and only emails take `Contact`). Changing a source email's `tenant_id` from one tenant to another removes the links made under the old tenant; the first assignment keeps them. The same applies to a host record using `HasInboundEmailRecords` when its own `tenant_id` changes. A host record with no `tenant_id` column is not tenant-checked, so on a multi-tenant install give every linkable model a `tenant_id`.
 
 Limits: link keys are integer morphs, so host records with UUID or string primary keys are not supported. Cleanup of a host record's links runs on model deletes; query-builder deletes (`Order::where(...)->delete()`), raw `DB::table` deletes and database cascades fire no model events, so delete or unlink those links yourself.
 

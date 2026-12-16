@@ -271,6 +271,21 @@ it('rejects a reader class that is not an Eloquent model', function (): void {
         ->and(fn () => $this->attachment->referencedRecords(stdClass::class))->toThrow(InvalidArgumentException::class);
 });
 
+it('removes a record\'s links when its tenant changes, but not on first assignment', function (): void {
+    tenantColumns();
+    config(['inbound-email.multi_tenant_enabled' => true]);
+
+    $record = HostRecord::create();
+    $this->email->linkCreated($record);
+
+    $record->update(['tenant_id' => 1]);
+    expect(InboundEmailRecord::count())->toBe(1);
+
+    $this->email->update(['tenant_id' => 1]);
+    $record->update(['tenant_id' => 2]);
+    expect(InboundEmailRecord::count())->toBe(0);
+});
+
 it('removes a record\'s links when it is deleted', function (): void {
     $record = HostRecord::create();
     $this->email->linkCreated($record);

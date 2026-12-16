@@ -20,10 +20,24 @@ trait HasInboundEmailRecords
 {
     /**
      * Remove this record's links when it is deleted for good, so a reused id
-     * cannot inherit them. Soft deletes keep the links.
+     * cannot inherit them (soft deletes keep the links), or when its tenant changes.
      */
     public static function bootHasInboundEmailRecords(): void
     {
+        // A real tenant change (not the first assignment) invalidates links made under the old tenant.
+        static::updating(function (Model $record): void {
+            if (
+                (bool) config('inbound-email.multi_tenant_enabled')
+                && $record->isDirty('tenant_id')
+                && $record->getOriginal('tenant_id') !== null
+            ) {
+                InboundEmailRecord::query()
+                    ->where('record_type', $record->getMorphClass())
+                    ->where('record_id', $record->getKey())
+                    ->delete();
+            }
+        });
+
         static::deleted(function (Model $record): void {
             if (method_exists($record, 'isForceDeleting') && ! $record->isForceDeleting()) {
                 return;
