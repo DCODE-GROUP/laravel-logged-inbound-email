@@ -211,8 +211,11 @@ class InboundEmail extends Model
 
         $this->acknowledged_at = now();
 
+        // Associate or dissociate so a stale actor never survives a null $by.
         if ($by !== null) {
             $this->acknowledgedBy()->associate($by);
+        } else {
+            $this->acknowledgedBy()->dissociate();
         }
 
         $this->save();

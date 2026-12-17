@@ -94,6 +94,25 @@ it('acknowledges without an actor', function (): void {
         ->and($email->fresh()->acknowledgedBy)->toBeNull();
 });
 
+it('clears a stale actor when acknowledged without one', function (): void {
+    $email = InboundEmail::factory()->failed()->create();
+    $email->forceFill([
+        'acknowledged_by_type' => HostRecord::class,
+        'acknowledged_by_id' => HostRecord::create()->getKey(),
+    ])->save();
+
+    expect($email->fresh()->acknowledged_at)->toBeNull()
+        ->and($email->fresh()->acknowledged_by_id)->not->toBeNull();
+
+    $email->fresh()->acknowledge();
+
+    $fresh = $email->fresh();
+
+    expect($fresh->acknowledged_at)->not->toBeNull()
+        ->and($fresh->acknowledged_by_type)->toBeNull()
+        ->and($fresh->acknowledged_by_id)->toBeNull();
+});
+
 it('keeps the original acknowledgement when acknowledged again', function (): void {
     $first = HostRecord::create();
     $second = HostRecord::create();
