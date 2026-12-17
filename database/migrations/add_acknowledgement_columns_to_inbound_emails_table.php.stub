@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('inbound_emails', function (Blueprint $table) {
             // When a human dealt with this email, and who (any model).
-            $table->timestamp('acknowledged_at')->nullable();
+            $table->timestamp('acknowledged_at')->nullable()->after('error_code');
             $table->nullableMorphs('acknowledged_by');
         });
     }
