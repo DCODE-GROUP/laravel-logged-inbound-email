@@ -3,6 +3,7 @@
 namespace Dcodegroup\LaravelLoggedInboundEmail\Models;
 
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailAttachmentStatus;
+use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailErrorCode;
 use Dcodegroup\LaravelLoggedInboundEmail\Enums\InboundEmailRecordRelationship;
 use Dcodegroup\LaravelLoggedInboundEmail\Observers\InboundEmailAttachmentObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -29,6 +30,7 @@ use InvalidArgumentException;
  * @property InboundEmailAttachmentStatus|null $status
  * @property string|null $review_reason
  * @property string|null $error
+ * @property InboundEmailErrorCode|null $error_code
  * @property Carbon|null $deleted_at
  */
 #[ObservedBy(InboundEmailAttachmentObserver::class)]
@@ -47,6 +49,7 @@ class InboundEmailAttachment extends Model
      */
     protected $casts = [
         'status' => InboundEmailAttachmentStatus::class,
+        'error_code' => InboundEmailErrorCode::class,
     ];
 
     /**

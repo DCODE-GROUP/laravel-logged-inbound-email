@@ -7,7 +7,7 @@ namespace Dcodegroup\LaravelLoggedInboundEmail\Enums;
  *
  * The package only creates attachments, with a null status (the column is
  * nullable and defaults to null).
- * Every later transition is set by the consuming app via a plain attribute
+ * Every later transition is set by the consuming app (apart from `InboundEmail::reprocess()`, which resets it to null) via a plain attribute
  * assignment, e.g. `$attachment->update(['status' => self::Processed])`.
  * Whether an attachment needs human review is signalled by a non-null
  * `review_reason`, not by a status.
